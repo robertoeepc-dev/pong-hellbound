@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PONG: HELLBOUND</title>
+<style>
+:root{--red:#ff4b35;--gold:#ffbd59;--ink:#090609;--panel:#170d12;--muted:#b99ca4}
+*{box-sizing:border-box} body{margin:0;background:radial-gradient(ellipse at 50% 0%,#38131b 0,#10090e 48%,#060507 100%);color:#fff;font-family:Inter,system-ui,Segoe UI,Arial,sans-serif;min-height:100vh;display:grid;place-items:center;padding:20px}
+.shell{width:min(100%,1000px)} header{text-align:center;margin-bottom:14px} h1{font-size:clamp(2rem,6vw,4.5rem);letter-spacing:.12em;margin:0;text-shadow:0 0 28px #f43b2c66} h1 span{color:var(--red)} .tag{color:#d9a9a9;letter-spacing:.25em;font-size:.75rem;margin-top:5px}
+.gamebox{position:relative;border:1px solid #9e3a3a88;border-radius:16px;overflow:hidden;background:#08070a;box-shadow:0 20px 80px #000b,0 0 45px #e33b241c}
+canvas{display:block;width:100%;height:auto;aspect-ratio:16/9;touch-action:none;background:#09070a}
+.hud{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 16px;background:#160d12;border-bottom:1px solid #4d242b;color:#f6d8d3;font-size:.9rem}
+.hud strong{color:var(--gold)} .controls{display:flex;gap:8px;align-items:center}
+button{border:1px solid #a9463f;background:linear-gradient(#4a171b,#240d12);color:white;padding:11px 16px;border-radius:9px;font-weight:800;letter-spacing:.06em;cursor:pointer;transition:.15s}
+button:hover{filter:brightness(1.25);transform:translateY(-1px)}button:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+button.primary{background:linear-gradient(#ff6546,#a91e21);border-color:#ff9a6e;color:#16090a}
+.overlay[hidden]{display:none}.overlay{position:absolute;inset:0;display:grid;place-items:center;background:#08050bdc;padding:18px;text-align:center;z-index:5}
+.panel{width:min(92%,520px);padding:clamp(20px,4vw,36px);border:1px solid #9d4145;border-radius:16px;background:linear-gradient(145deg,#271017f5,#100a10f5);box-shadow:0 15px 60px #000c}
+/* Round victory splash: take over the entire viewport with oversized text. */
+.overlay.conquered{position:fixed;inset:0;width:100vw;height:100dvh;padding:4vw;background:radial-gradient(ellipse at center,#45131b 0%,#160910 58%,#050407 100%);z-index:9999}
+.overlay.conquered .panel{width:100%;height:100%;max-width:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(16px,3vh,36px);padding:4vw;border:0;border-radius:0;background:transparent;box-shadow:none}
+.overlay.conquered .panel h2{font-size:clamp(3.5rem,12vw,11rem);line-height:.95;letter-spacing:.04em;margin:0;text-shadow:0 0 35px #ff4b3588}
+.overlay.conquered .panel p{font-size:clamp(1.2rem,3vw,2.5rem);max-width:1000px;line-height:1.45;margin:0 0 12px}
+.overlay.conquered button{font-size:clamp(1rem,2vw,1.5rem);padding:16px 26px}
+.panel h2{font-size:clamp(1.6rem,4vw,2.6rem);margin:0 0 8px;letter-spacing:.08em}.panel p{color:#d2b8bd;line-height:1.5;margin:8px 0 18px}
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:20px}.mode{min-height:110px}.botpick{margin:18px auto 0;max-width:360px;text-align:left}.botpick label{display:block;color:#ffbd59;font-size:.78rem;font-weight:900;letter-spacing:.12em;margin-bottom:7px}.botpick select{width:100%;padding:12px;border-radius:8px;border:1px solid #a9463f;background:#170d12;color:#fff;font:inherit;font-weight:700}.botpick small{display:block;color:#cbb5ba;margin-top:6px}.mode small{display:block;color:#e2b9b4;font-weight:500;letter-spacing:0;margin-top:7px}
+#modifier{color:var(--gold);font-weight:900;letter-spacing:.1em;min-height:1.3em}
+.onlineBox{margin-top:16px;text-align:left}.onlineActions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.onlineStatus{color:#ffbd59;min-height:1.4em;margin-top:10px;font-weight:800}.leaderboard{width:100%;border-collapse:collapse;margin-top:12px;text-align:left}.leaderboard td,.leaderboard th{padding:8px;border-bottom:1px solid #563039}.help{display:flex;justify-content:space-between;gap:12px;color:#b99ca4;font-size:.8rem;padding:10px 4px;flex-wrap:wrap}
+@media(max-width:600px){body{padding:10px}.hud{font-size:.78rem;padding:9px}.modes{grid-template-columns:1fr}.mode{min-height:76px}.controls button{padding:9px 10px}}
+</style>
+</head>
+<body>
+<div class="shell">
+<header><h1>PONG: <span>HELLBOUND</span></h1><div class="tag">THREE ROUNDS. NO MERCY.</div></header>
+<div class="gamebox">
+  <div class="hud"><div>ROUND <strong id="round">—</strong> / 3 &nbsp; <span id="modeLabel">SELECT MODE</span></div><div id="modifier">READY?</div><div class="controls"><button id="pauseBtn" hidden>PAUSE</button><button id="soundBtn">SOUND: ON</button></div></div>
+  <canvas id="game" width="960" height="540" aria-label="Hellbound Pong game"></canvas>
+  <div class="overlay" id="overlay">
+    <div class="panel">
+      <h2 id="panelTitle">ENTER THE <span style="color:#ff4b35">PIT</span></h2>
+      <p id="panelText">Win three rounds to escape. Score 1 point to win each round. If the bot scores first, your run ends. Choose your fate.</p>
+      <div class="modes" id="modeButtons">
+        <button class="mode primary" id="hellMode">HELLBOUND MODE<small>One unique random modifier each round</small></button>
+        <button class="mode" id="classicMode">CLASSIC MODE<small>Pure Pong. No modifiers.</small></button>
+        <button class="mode" id="onlineMode">ONLINE ARENA<small>Matchmaking · ELO · Global leaderboard</small></button>
+      </div>
+      <div class="onlineBox" id="onlineBox" hidden><div class="onlineActions"><button id="leaderboardBtn">LEADERBOARD</button><button id="cancelQueueBtn">BACK</button></div><div class="onlineStatus" id="onlineStatus">Connecting to matchmaking…</div><div id="leaderboardWrap"></div></div>
+      <div class="botpick" id="botPicker">
+        <label for="botSelect">CHOOSE YOUR OPPONENT</label>
+        <select id="botSelect">
+          <option value="rookie">THE SQUIRE — Easy</option>
+          <option value="soldier" selected>THE SOLDIER — Normal</option>
+          <option value="hunter">THE HUNTER — Hard</option>
+          <option value="overlord">THE OVERLORD — Expert</option>
+        </select>
+        <small id="botDescription">A fair fight with room to learn.</small>
+      </div>
+      <button class="primary" id="actionBtn" hidden>CONTINUE</button>
+    </div>
+  </div>
+</div>
+<div class="help"><span>MOVE: W / S · ↑ / ↓ · mouse · touch</span><span>YOU SCORE 1 · ADVANCE ROUND</span></div>
+</div>
+<script src="/socket.io/socket.io.js"></script>
+<script>
+(()=>{
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+const $=id=>document.getElementById(id);
+const W=960,H=540,WIN=1;
+const modifiers=[
+ {name:'INFERNAL SPEED',desc:'The ball accelerates much faster.'},
+ {name:'SLIPPERY PIT',desc:'Your paddle has extra momentum.'},
+ {name:'TWIN DAMNATION',desc:'A second ball joins the match.'},
+ {name:'TINY TORTURE',desc:'Both paddles become smaller.'},
+ {name:'GRAVITY WELL',desc:'The ball curves toward the center.'},
+ {name:'INFERNAL FOG',desc:'Visibility is reduced.'},
+ {name:'HELLFIRE WALLS',desc:'The side walls kick the ball harder.'},
+ {name:'CHAOS CONTROLS',desc:'Your paddle movement is inverted.'},
+ {name:'DEMONIC OVERDRIVE',desc:'The ball starts at extreme speed.'}
+];
+let state='menu',mode='hell',round=1,roundWins=0,used=[],active=null,scoreL=0,scoreR=0;
+const bots={rookie:{name:'THE SQUIRE',reaction:.025,speed:3.0,error:95,lead:2.0},soldier:{name:'THE SOLDIER',reaction:.052,speed:4.6,error:48,lead:3.4},hunter:{name:'THE HUNTER',reaction:.095,speed:6.0,error:20,lead:4.4},overlord:{name:'THE OVERLORD',reaction:.16,speed:7.6,error:5,lead:5.2}};
+let botKey='soldier',bot=bots[botKey],botOffset=0;
+let socket=null,onlineMatch=null,onlinePlayerId=null,onlineSide=0,onlineLastState=null,onlineQueue=false;
+let playerY=H/2,aiY=H/2,playerV=0,balls=[],keys={},pointerY=null,pausedFrom='play',sound=true,audio=null,serveTimer=0;
+const basePaddle=92;
+function beep(freq=440,dur=.05){if(!sound)return;try{audio=audio||new(window.AudioContext||window.webkitAudioContext)();let o=audio.createOscillator(),g=audio.createGain();o.frequency.value=freq;o.type='sine';g.gain.value=.035;o.connect(g);g.connect(audio.destination);o.start();g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+dur);o.stop(audio.currentTime+dur)}catch(e){}}
+function overlay(title,text,buttons){$('overlay').classList.toggle('conquered',title==='ROUND CONQUERED');$('panelTitle').innerHTML=title;$('panelText').textContent=text;$('modeButtons').hidden=!buttons.modes;$('actionBtn').hidden=!buttons.action;$('overlay').hidden=false}
+function menu(){state='menu';$('onlineBox').hidden=true;$('modeButtons').hidden=false;$('botPicker').hidden=false;round=1;roundWins=0;used=[];active=null;$('round').textContent='—';$('modeLabel').textContent='SELECT MODE';$('modifier').textContent='READY?';$('pauseBtn').hidden=true;overlay('ENTER THE <span style="color:#ff4b35">PIT</span>','Win three rounds to escape. Score 1 point to win each round. If the bot scores first, your run ends. Choose your fate.',{modes:true,action:false,menu:false});draw()}
+function onlinePanel(){state='onlineMenu';$('modeButtons').hidden=true;$('botPicker').hidden=true;$('onlineBox').hidden=false;$('panelTitle').textContent='ONLINE ARENA';$('panelText').textContent='You are joining matchmaking automatically. No account or player name needed.';$('actionBtn').hidden=true;$('overlay').classList.remove('conquered');$('overlay').hidden=false;$('onlineStatus').textContent='Connecting to matchmaking…';$('leaderboardWrap').innerHTML='';connectOnline();if(socket&&socket.connected)findOnlineMatch();}
+function connectOnline(){if(socket&&socket.connected)return;socket=io();socket.on('connect',()=>{if(state==='onlineMenu')findOnlineMatch();else $('onlineStatus').textContent='Connected to Hellbound servers.';});socket.on('connect_error',()=>{$('onlineStatus').textContent='Could not reach the server. Check the server URL and try again.';});socket.on('queueStatus',d=>{$('onlineStatus').textContent=d.message;});socket.on('matchFound',d=>{onlineMatch=d.matchId;onlineSide=d.side;onlineLastState=d.game;onlineQueue=false;state='online';$('overlay').hidden=true;$('modeLabel').textContent='ONLINE ARENA';$('round').textContent='—';$('modifier').textContent='LIVE MATCH';$('pauseBtn').hidden=true;});socket.on('gameState',d=>{if(d.matchId===onlineMatch)onlineLastState=d;});socket.on('matchEnded',d=>{if(d.matchId!==onlineMatch)return;state='onlineResult';onlineLastState=null;$('modeLabel').textContent='ONLINE ARENA';$('modifier').textContent=d.won?'VICTORY':'DEFEAT';$('panelTitle').textContent=d.won?'MATCH WON':'MATCH LOST';$('panelText').textContent=`${d.opponent} · ${d.oldElo} → ${d.newElo} ELO (${d.eloChange>=0?'+':''}${d.eloChange})`;$('modeButtons').hidden=true;$('botPicker').hidden=true;$('onlineBox').hidden=true;$('actionBtn').hidden=false;$('actionBtn').textContent='BACK TO MENU';$('overlay').hidden=false;});socket.on('leaderboard',rows=>renderLeaderboard(rows));}
+function findOnlineMatch(){if(!socket||!socket.connected||onlineQueue||state!=='onlineMenu')return;const playerId=getPlayerId();const name=getGuestName(playerId);socket.emit('joinQueue',{name,playerId});onlineQueue=true;$('onlineStatus').textContent='Searching for an opponent… You will enter the match automatically.';}
+function getPlayerId(){let id=localStorage.getItem('hellboundPlayerId');if(!id){id=(crypto.randomUUID?crypto.randomUUID():('p'+Math.random().toString(36).slice(2)));localStorage.setItem('hellboundPlayerId',id)}return id;}
+function getGuestName(id){let n=0;for(let i=0;i<id.length;i++)n=(n*31+id.charCodeAt(i))>>>0;return 'Demon-'+n.toString(36).toUpperCase().slice(-5)}
+function showLeaderboard(){connectOnline();if(socket)socket.emit('getLeaderboard');}
+function renderLeaderboard(rows){let html='<table class="leaderboard"><thead><tr><th>#</th><th>PLAYER</th><th>ELO</th><th>W-L</th></tr></thead><tbody>';rows.forEach((p,i)=>html+=`<tr><td>${i+1}</td><td>${escapeHtml(p.name)}</td><td>${p.elo}</td><td>${p.wins}-${p.losses}</td></tr>`);html+='</tbody></table>'; $('leaderboardWrap').innerHTML=html;}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function drawOnline(){if(!onlineLastState)return;const g=onlineLastState;ctx.clearRect(0,0,W,H);let grad=ctx.createLinearGradient(0,0,0,H);grad.addColorStop(0,'#170a11');grad.addColorStop(.5,'#0b080d');grad.addColorStop(1,'#18090e');ctx.fillStyle=grad;ctx.fillRect(0,0,W,H);ctx.setLineDash([12,16]);ctx.strokeStyle='#a64c4b55';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(W/2,18);ctx.lineTo(W/2,H-18);ctx.stroke();ctx.setLineDash([]);ctx.textAlign='center';ctx.font='900 78px system-ui';ctx.fillStyle='#f8d6cb';ctx.fillText(g.scores[onlineSide],W*.34,100);ctx.fillText(g.scores[1-onlineSide],W*.66,100);ctx.shadowBlur=20;ctx.shadowColor='#ff543b';ctx.fillStyle='#ff6246';ctx.fillRect(40,g.paddles[onlineSide]-46,13,92);ctx.shadowColor='#ffbd59';ctx.fillStyle='#ffbd59';ctx.fillRect(W-53,g.paddles[1-onlineSide]-46,13,92);ctx.shadowBlur=0;ctx.beginPath();ctx.arc(onlineSide===0?g.ball.x:W-g.ball.x,g.ball.y,10,0,Math.PI*2);ctx.fillStyle='#fff1d8';ctx.fill();ctx.fillStyle='#ffbd59';ctx.font='bold 20px system-ui';ctx.fillText('YOU',onlineSide===0?46:W-46,H-22);ctx.fillText('OPPONENT',onlineSide===0?W-70:70,H-22);}
+function start(which){mode=which;botKey=$('botSelect').value;bot=bots[botKey];round=1;roundWins=0;used=[];beginRound()}
+function beginRound(){
+ scoreL=0;scoreR=0;playerY=aiY=H/2;playerV=0;balls=[];
+ active=null;
+ // Pick a fresh, non-repeating modifier at the start of every HELLBOUND round.
+ // The used list is reset only when a new run begins.
+ if(mode==='hell'){
+   const pool=modifiers.filter(m=>!used.includes(m.name));
+   if(pool.length){ active=pool[Math.floor(Math.random()*pool.length)]; used.push(active.name); }
+ }
+ $('round').textContent=round;$('modeLabel').textContent=mode==='hell'?'HELLBOUND MODE':'CLASSIC MODE';$('modifier').textContent=mode==='hell'?'UNKNOWN MODIFIER':'NO MODIFIERS';
+ $('pauseBtn').hidden=false;spawnBall(1);if(active&&active.name==='TWIN DAMNATION')spawnBall(-1);
+ state='intro';overlay(mode==='hell'?'HELLBOUND MODE':'CLASSIC MODE',mode==='hell'?`You selected HELLBOUND MODE. Round ${round} is ready. A mystery modifier will be revealed when you start. Score 1 point to win this round; if the bot scores first, your run ends.`:`You selected CLASSIC MODE. Round ${round} is ready. No modifiers — just pure Pong. Score 1 point to win this round; if the bot scores first, your run ends.`,{modes:false,action:true,menu:false});$('actionBtn').textContent=mode==='hell'?'REVEAL & START':'START MATCH';draw();
+}
+function spawnBall(dir){balls.push({x:W/2,y:H/2,vx:dir*(active?.name==='DEMONIC OVERDRIVE'?8.8:5.8),vy:(Math.random()-.5)*5,r:10,dead:false})}
+function paddleH(){return active?.name==='TINY TORTURE'?55:basePaddle}
+function resetPoint(dir){balls=[{x:W/2,y:H/2,vx:dir*5.8,vy:(Math.random()-.5)*4.5,r:10,dead:false}];if(active?.name==='TWIN DAMNATION')balls.push({x:W/2,y:H/2+35,vx:-dir*5.5,vy:(Math.random()-.5)*5,r:9,dead:false});serveTimer=35}
+function score(side){if(state!=='play')return;if(side==='left'){scoreL++;beep(660,.09);endRound(true)}else{scoreR++;beep(220,.09);endRound(false)}}
+function endRound(won){state='roundEnd';if(!won){overlay('THE PIT CLAIMS YOU','You lost the round. Your run ends here.',{modes:false,action:true,menu:false});$('actionBtn').textContent='TRY AGAIN';$('actionBtn').onclick=()=>menu();return}
+ roundWins++;if(roundWins===3){state='victory';overlay('YOU CONQUERED <span style="color:#ff4b35">HELL</span>','Three rounds won. The gates are open. You escaped.',{modes:false,action:true,menu:false});$('actionBtn').textContent='PLAY AGAIN';$('actionBtn').onclick=menu}
+ else{overlay('ROUND CONQUERED',`You scored a point and advanced from round ${round}. A different random modifier will be chosen for Round ${round+1}.`,{modes:false,action:false,menu:false});setTimeout(()=>{if(state==='roundEnd'){round++;beginRound();state='play';$('modifier').textContent=active?active.name:'NO MODIFIERS';$('overlay').hidden=true}},1600)}
+}
+function togglePause(){if(state==='play'){pausedFrom='play';state='pause';overlay('GAME PAUSED','Catch your breath. The pit is waiting.',{modes:false,action:true,menu:false});$('actionBtn').textContent='RESUME'}else if(state==='pause'){state='play';$('overlay').hidden=true}}
+$('hellMode').onclick=()=>start('hell');$('classicMode').onclick=()=>start('classic');$('onlineMode').onclick=onlinePanel;$('leaderboardBtn').onclick=showLeaderboard;$('cancelQueueBtn').onclick=()=>{if(socket&&onlineQueue)socket.emit('leaveQueue',{playerId:getPlayerId()});onlineQueue=false;menu()};
+const botDescriptions={rookie:'Slow reactions and imperfect tracking. Great for learning.',soldier:'A balanced opponent with decent aim and speed.',hunter:'Fast reactions and sharp prediction. A serious challenge.',overlord:'Near-perfect tracking, very quick movement. Good luck.'};
+$('botSelect').addEventListener('change',()=>{$('botDescription').textContent=botDescriptions[$('botSelect').value]});
+$('botDescription').textContent=botDescriptions[$('botSelect').value];
+$('actionBtn').onclick=()=>{if(state==='intro'){state='play';$('modifier').textContent=active?active.name:'NO MODIFIERS';$('overlay').hidden=true}else if(state==='pause'){state='play';$('overlay').hidden=true}else menu()};
+$('pauseBtn').onclick=togglePause;$('soundBtn').onclick=()=>{sound=!sound;$('soundBtn').textContent='SOUND: '+(sound?'ON':'OFF')};
+window.addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(state==='online'&&(e.key==='ArrowUp'||e.key==='ArrowDown'||e.key.toLowerCase()==='w'||e.key.toLowerCase()==='s')){playerY=Math.max(58,Math.min(H-58,playerY+((e.key==='ArrowUp'||e.key.toLowerCase()==='w')?-24:24)));if(socket)socket.emit('paddle',{matchId:onlineMatch,y:playerY});}if(['ArrowUp','ArrowDown',' '].includes(e.key))e.preventDefault();if(e.key==='Escape'||e.key.toLowerCase()==='p'){if(state==='play'||state==='pause')togglePause()}});
+window.addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+function setPointer(e){let r=canvas.getBoundingClientRect();pointerY=(e.clientY-r.top)/r.height*H;if(state==='online'){playerY=Math.max(58,Math.min(H-58,pointerY));if(socket)socket.emit('paddle',{matchId:onlineMatch,y:playerY});}}
+canvas.addEventListener('pointermove',setPointer);canvas.addEventListener('pointerdown',setPointer);
+canvas.addEventListener('pointerleave',()=>pointerY=null);
+function update(){
+ if(state==='online'){if(socket&&socket.connected)socket.emit('paddle',{matchId:onlineMatch,y:playerY});return;}
+ if(state!=='play')return;
+ const inv=active?.name==='CHAOS CONTROLS'?-1:1;
+ let input=(keys['w']||keys['arrowup']?-1:0)+(keys['s']||keys['arrowdown']?1:0);
+ if(pointerY!==null)input=Math.max(-1,Math.min(1,(pointerY-playerY)*.035));
+ input*=inv;
+ if(active?.name==='SLIPPERY PIT'){playerV+=(input*1.2);playerV*=.92;playerY+=playerV}else playerY+=input*7.5;
+ playerY=Math.max(paddleH()/2+12,Math.min(H-paddleH()/2-12,playerY));
+ let target=H/2;let lead=balls.reduce((a,b)=>Math.abs(b.vx)>Math.abs(a.vx)?b:a,balls[0]);
+ if(lead)target=lead.y+lead.vy*5;
+ aiY+=(target-aiY)*.065;aiY=Math.max(paddleH()/2+12,Math.min(H-paddleH()/2-12,aiY));
+ if(serveTimer>0){serveTimer--;return}
+ for(let b of balls){
+  if(active?.name==='GRAVITY WELL')b.vy+=(H/2-b.y)*.00012;
+  b.x+=b.vx;b.y+=b.vy;
+  if(b.y-b.r<0||b.y+b.r>H){b.vy*=-1;b.y=Math.max(b.r,Math.min(H-b.r,b.y));if(active?.name==='HELLFIRE WALLS')b.vy*=1.25;beep(300,.025)}
+  let ph=paddleH();
+  // Reliable paddle overlap checks prevent the ball tunnelling through a paddle between frames.
+  if(b.vx<0&&b.x-b.r<=53&&b.x+b.r>=40){
+   if(Math.abs(b.y-playerY)<ph/2+b.r){b.x=53+b.r;b.vx=Math.abs(b.vx)*1.06;b.vy+=(b.y-playerY)*.09;beep(520,.035)}
+   else if(b.x+b.r<40){score('right');return}
+  }
+  if(b.vx>0&&b.x+b.r>=W-53&&b.x-b.r<=W-40){
+   if(Math.abs(b.y-aiY)<ph/2+b.r){b.x=W-53-b.r;b.vx=-Math.abs(b.vx)*1.04;b.vy+=(b.y-aiY)*.085;beep(520,.035)}
+   else if(b.x-b.r>W-40){score('left');return}
+  }
+  if(active?.name==='INFERNAL SPEED'){b.vx*=1.0008;b.vy*=1.0008}
+  // A ball that clears the paddle lane scores immediately; any score ends this round.
+  if(b.x+b.r<40){score('right');return}
+  if(b.x-b.r>W-40){score('left');return}
+ }
+}
+function draw(){
+ if(state==='online'){drawOnline();return;}
+ ctx.clearRect(0,0,W,H);
+ let grad=ctx.createLinearGradient(0,0,0,H);grad.addColorStop(0,'#170a11');grad.addColorStop(.5,'#0b080d');grad.addColorStop(1,'#18090e');ctx.fillStyle=grad;ctx.fillRect(0,0,W,H);
+ // subtle scorched arena
+ for(let i=0;i<18;i++){ctx.fillStyle=`rgba(255,65,35,${.018+(i%3)*.006})`;ctx.fillRect(i*58,0,1,H)}
+ ctx.setLineDash([12,16]);ctx.strokeStyle='#a64c4b55';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(W/2,18);ctx.lineTo(W/2,H-18);ctx.stroke();ctx.setLineDash([]);
+ ctx.textAlign='center';ctx.font='900 78px system-ui';ctx.fillStyle='#f8d6cb';ctx.globalAlpha=.88;ctx.fillText(scoreL, W*.34,100);ctx.fillText(scoreR,W*.66,100);ctx.globalAlpha=1;
+ let ph=paddleH();ctx.shadowBlur=22;ctx.shadowColor='#ff543b';ctx.fillStyle='#ff6246';ctx.fillRect(40,playerY-ph/2,13,ph);ctx.shadowColor='#ffbd59';ctx.fillStyle='#ffbd59';ctx.fillRect(W-53,aiY-ph/2,13,ph);ctx.shadowBlur=0;
+ for(let b of balls){ctx.beginPath();ctx.arc(b.x,b.y,b.r,0,Math.PI*2);ctx.fillStyle='#fff1d8';ctx.shadowBlur=22;ctx.shadowColor='#ff5a35';ctx.fill();ctx.shadowBlur=0}
+ if(active?.name==='INFERNAL FOG'){let g=ctx.createRadialGradient(W/2,H/2,100,W/2,H/2,550);g.addColorStop(0,'#09070a00');g.addColorStop(1,'#09070ae8');ctx.fillStyle=g;ctx.fillRect(0,0,W,H)}
+ if(active?.name==='HELLFIRE WALLS'){ctx.fillStyle='#ff452d';ctx.globalAlpha=.55;ctx.fillRect(0,0,W,5);ctx.fillRect(0,H-5,W,5);ctx.globalAlpha=1}
+}
+function loop(){update();draw();requestAnimationFrame(loop)}
+menu();loop();
+})();
+</script>
+</body>
+</html>
